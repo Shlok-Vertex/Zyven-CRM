@@ -1,0 +1,6 @@
+{
+  "name": "Zyven CRM",
+  "description": "Premium client management, project progress tracking, custom workflow boards, and invoicing automation system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

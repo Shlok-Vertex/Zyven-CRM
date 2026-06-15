@@ -1,0 +1,9 @@
+{
+  "projectId": "zyvencrm",
+  "appId": "1:595746628165:web:09bf88d444a90b1af9f92c",
+  "apiKey": "AIzaSyDE3LW5Zt9ULDb69aoT9MxVcAPnmSZdXV0",
+  "authDomain": "zyvencrm.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "zyvencrm.firebasestorage.app",
+  "messagingSenderId": "595746628165"
+}

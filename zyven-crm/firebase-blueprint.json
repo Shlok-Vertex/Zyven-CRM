@@ -1,0 +1,165 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "The registered corporate profile of a system user.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "phone": { "type": "string" }
+      },
+      "required": ["email", "name", "role"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Client records managed by the user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "company": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "status": { "type": "string" },
+        "avatar": { "type": "string" },
+        "industry": { "type": "string" },
+        "notes": { "type": "array" },
+        "revenue": { "type": "number" }
+      },
+      "required": ["id", "name", "company", "status"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Business project records.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientId": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string" },
+        "progress": { "type": "number" },
+        "team": { "type": "array" },
+        "budget": { "type": "number" },
+        "dueDate": { "type": "string" },
+        "milestones": { "type": "array" }
+      },
+      "required": ["id", "name", "clientId", "status"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Billing invoice statement records.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "number": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientCompany": { "type": "string" },
+        "clientEmail": { "type": "string" },
+        "issueDate": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "items": { "type": "array" },
+        "status": { "type": "string" },
+        "total": { "type": "number" }
+      },
+      "required": ["id", "number", "clientName", "status", "total"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Kanban workspace task records.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string" },
+        "priority": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "assignee": { "type": "object" }
+      },
+      "required": ["id", "title", "status", "priority"]
+    },
+    "CRMFile": {
+      "title": "CRMFile",
+      "description": "Uploaded electronic file reference details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "size": { "type": "string" },
+        "type": { "type": "string" },
+        "category": { "type": "string" },
+        "sharedWith": { "type": "string" },
+        "uploadedAt": { "type": "string" },
+        "downloadUrl": { "type": "string" }
+      },
+      "required": ["id", "name", "size", "category"]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "Interactive meeting and deadline events.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "type": { "type": "string" },
+        "clientName": { "type": "string" }
+      },
+      "required": ["id", "title", "date", "type"]
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "Audit trails and log records of system actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "user": { "type": "object" }
+      },
+      "required": ["id", "type", "title", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Users holding platform registration details."
+    },
+    "/users/{userId}/clients/{clientId}": {
+      "schema": "Client",
+      "description": "Client dossier lists."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": "Project",
+      "description": "Development and consulting projects."
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": "Invoice",
+      "description": "Issued invoice spreadsheets."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Visual kanban board tasks."
+    },
+    "/users/{userId}/files/{fileId}": {
+      "schema": "CRMFile",
+      "description": "Client file documents."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": "CalendarEvent",
+      "description": "Calendar events & appointments."
+    },
+    "/users/{userId}/activities/{activityId}": {
+      "schema": "Activity",
+      "description": "Activities feed history logs."
+    }
+  }
+}

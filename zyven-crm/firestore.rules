@@ -1,0 +1,186 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Default-deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL SECURE REUSABLE HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- ENTITY SCHEMA VALIDATION HELPERS ---
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['email', 'name', 'role']) 
+        && data.keys().size() <= 5
+        && data.email is string && data.email.size() <= 200
+        && data.name is string && data.name.size() <= 100
+        && data.role is string && (data.role == 'Specialist Partner' || data.role == 'Corporate Administrator')
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30));
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll(['id', 'name', 'company', 'status'])
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 128
+        && data.company is string && data.company.size() <= 128
+        && data.status is string && (data.status == 'active' || data.status == 'inactive' || data.status == 'lead')
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 500))
+        && (!('industry' in data) || (data.industry is string && data.industry.size() <= 100))
+        && (!('notes' in data) || (data.notes is list))
+        && (!('activities' in data) || (data.activities is list))
+        && (!('revenue' in data) || (data.revenue is number && data.revenue >= 0));
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['id', 'name', 'clientId', 'status'])
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 128
+        && data.clientId is string && data.clientId.size() <= 128
+        && data.status is string && (data.status == 'planning' || data.status == 'in_progress' || data.status == 'review' || data.status == 'completed')
+        && (!('progress' in data) || (data.progress is number && data.progress >= 0 && data.progress <= 100))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && (!('clientName' in data) || (data.clientName is string && data.clientName.size() <= 128))
+        && (!('team' in data) || (data.team is list))
+        && (!('budget' in data) || (data.budget is number && data.budget >= 0))
+        && (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 50))
+        && (!('milestones' in data) || (data.milestones is list));
+    }
+
+    // Prevent project re-write once it has reached completed status (terminal lock)
+    function isTerminalProjectLocked(existingData) {
+      return 'status' in existingData && existingData.status == 'completed';
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['id', 'number', 'clientName', 'status', 'total'])
+        && data.id is string && data.id.size() <= 128
+        && data.number is string && data.number.size() <= 64
+        && data.clientName is string && data.clientName.size() <= 128
+        && data.status is string && (data.status == 'paid' || data.status == 'pending' || data.status == 'overdue' || data.status == 'draft')
+        && data.total is number && data.total >= 0
+        && (!('clientCompany' in data) || (data.clientCompany is string && data.clientCompany.size() <= 128))
+        && (!('clientEmail' in data) || (data.clientEmail is string && data.clientEmail.size() <= 200))
+        && (!('issueDate' in data) || (data.issueDate is string && data.issueDate.size() <= 50))
+        && (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 50))
+        && (!('items' in data) || (data.items is list));
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['id', 'title', 'status', 'priority'])
+        && data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() <= 256
+        && data.status is string && (data.status == 'todo' || data.status == 'in_progress' || data.status == 'review' || data.status == 'completed')
+        && data.priority is string && (data.priority == 'low' || data.priority == 'medium' || data.priority == 'high')
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2000))
+        && (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 50))
+        && (!('assignee' in data) || (data.assignee is map));
+    }
+
+    function isValidCRMFile(data) {
+      return data.keys().hasAll(['id', 'name', 'size', 'category'])
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 256
+        && data.size is string && data.size.size() <= 32
+        && data.category is string && (data.category == 'document' || data.category == 'image' || data.category == 'sheet' || data.category == 'contract')
+        && (!('type' in data) || (data.type is string && data.type.size() <= 128))
+        && (!('sharedWith' in data) || (data.sharedWith is string && data.sharedWith.size() <= 128))
+        && (!('uploadedAt' in data) || (data.uploadedAt is string && data.uploadedAt.size() <= 50))
+        && (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() <= 2048));
+    }
+
+    function isValidCalendarEvent(data) {
+      return data.keys().hasAll(['id', 'title', 'date', 'type'])
+        && data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() <= 256
+        && data.date is string && data.date.size() <= 50
+        && data.type is string && (data.type == 'meeting' || data.type == 'deadline' || data.type == 'milestone' || data.type == 'reminders')
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && (!('time' in data) || (data.time is string && data.time.size() <= 30))
+        && (!('clientName' in data) || (data.clientName is string && data.clientName.size() <= 128));
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['id', 'type', 'title', 'timestamp'])
+        && data.id is string && data.id.size() <= 128
+        && data.type is string && (data.type == 'client' || data.type == 'project' || data.type == 'invoice' || data.type == 'task' || data.type == 'system')
+        && data.title is string && data.title.size() <= 256
+        && data.timestamp is string && data.timestamp.size() <= 50
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && (!('user' in data) || (data.user is map));
+    }
+
+    // --- SECURE MULTI-TENANT SANDBOX RUNTIME ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data);
+      allow update: if isOwner(userId) && isValidUserProfile(request.resource.data);
+      allow delete: if false; // User accounts cannot be decommissioned arbitrarily
+
+      match /clients/{clientId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(clientId) && isValidClient(request.resource.data);
+        allow update: if isOwner(userId) && isValidId(clientId) && isValidClient(request.resource.data) && (request.resource.data.id == resource.data.id);
+        allow delete: if isOwner(userId);
+      }
+
+      match /projects/{projectId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(projectId) && isValidProject(request.resource.data);
+        allow update: if isOwner(userId) && isValidId(projectId) && isValidProject(request.resource.data) && !isTerminalProjectLocked(resource.data) && (request.resource.data.id == resource.data.id);
+        allow delete: if isOwner(userId) && !isTerminalProjectLocked(resource.data);
+      }
+
+      match /invoices/{invoiceId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(invoiceId) && isValidInvoice(request.resource.data);
+        allow update: if isOwner(userId) && isValidId(invoiceId) && isValidInvoice(request.resource.data) && (request.resource.data.id == resource.data.id);
+        allow delete: if isOwner(userId);
+      }
+
+      match /tasks/{taskId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(taskId) && isValidTask(request.resource.data);
+        allow update: if isOwner(userId) && isValidId(taskId) && isValidTask(request.resource.data) && (request.resource.data.id == resource.data.id);
+        allow delete: if isOwner(userId);
+      }
+
+      match /files/{fileId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(fileId) && isValidCRMFile(request.resource.data);
+        allow update: if isOwner(userId) && isValidId(fileId) && isValidCRMFile(request.resource.data) && (request.resource.data.id == resource.data.id);
+        allow delete: if isOwner(userId);
+      }
+
+      match /events/{eventId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(eventId) && isValidCalendarEvent(request.resource.data);
+        allow update: if isOwner(userId) && isValidId(eventId) && isValidCalendarEvent(request.resource.data) && (request.resource.data.id == resource.data.id);
+        allow delete: if isOwner(userId);
+      }
+
+      match /activities/{activityId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(activityId) && isValidActivity(request.resource.data);
+        allow update: if isOwner(userId) && isValidId(activityId) && isValidActivity(request.resource.data) && (request.resource.data.id == resource.data.id);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}
+
